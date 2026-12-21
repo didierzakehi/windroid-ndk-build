@@ -54,6 +54,8 @@ log "swtpm ($SWTPM_TAG)"
   || die "build swtpm — si configure exige gnutls, ajoutez gmp+nettle+gnutls statiques dans \$PREFIX"
 
 BIN_SWTPM="$SWTPM_DIR/src/swtpm/swtpm"
+# libtool : le vrai binaire ELF est dans .libs/ (au-dessus : script wrapper)
+[ -f "$SWTPM_DIR/src/swtpm/.libs/swtpm" ] && BIN_SWTPM="$SWTPM_DIR/src/swtpm/.libs/swtpm"
 [ -f "$BIN_SWTPM" ] || die "binaire swtpm introuvable après make"
 cp -f "$BIN_SWTPM" "$OUT/libswtpm.so"
 "$STRIP" "$OUT/libswtpm.so"
