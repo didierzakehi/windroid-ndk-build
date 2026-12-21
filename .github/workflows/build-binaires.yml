@@ -24,11 +24,14 @@ jobs:
           unzip -q /tmp/ndk.zip -d "$HOME"
           echo "ANDROID_NDK_HOME=$HOME/android-ndk-r27c" >> "$GITHUB_ENV"
 
+      - name: Rendre les scripts exécutables
+        run: chmod +x *.sh
+
       - name: Compilation complète (dépendances + binaires + contrôle ELF)
-        run: ./build-all.sh
+        run: bash build-all.sh
 
       - name: Firmware UEFI OVMF
-        run: ./get-ovmf.sh || echo "OVMF ignoré (miroir indisponible)"
+        run: bash get-ovmf.sh || echo "OVMF ignoré (miroir indisponible)"
 
       - name: Empaquetage de l'artefact
         run: |
