@@ -17,6 +17,9 @@ jobs:
             python3 python3-pip python3-venv meson ninja-build cmake \
             pkg-config autoconf automake libtool autoconf-archive \
             gettext flex bison
+          # glib récent exige meson >= 1.4 : version à jour via pip
+          sudo python3 -m pip install --break-system-packages --upgrade meson ninja
+          meson --version
 
       - name: Android NDK r27c
         run: |
@@ -28,7 +31,19 @@ jobs:
         run: chmod +x *.sh
 
       - name: Compilation complète (dépendances + binaires + contrôle ELF)
-        run: bash build-all.sh
+        run: |
+          set -o pipefail
+          bash build-all.sh 2>&1 | tee build.log
+
+      - name: Journal du build dans le résumé (si échec)
+        if: failure()
+        run: |
+          {
+            echo "## 60 dernières lignes du journal"
+            echo '```'
+            tail -n 60 build.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Firmware UEFI OVMF
         run: bash get-ovmf.sh || echo "OVMF ignoré (miroir indisponible)"
