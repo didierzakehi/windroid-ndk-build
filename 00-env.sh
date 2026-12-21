@@ -80,10 +80,10 @@ TALLOC_VERSION="${TALLOC_VERSION:-2.4.2}"
 BOX64_REF="${BOX64_REF:-v0.3.8}"
 FREERDP_TAG="${FREERDP_TAG:-2.11.7}"
 
-# --- Aides --------------------------------------------------------------------
-log()  { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
-ok()   { printf '\033[1;32m   OK :\033[0m %s\n' "$*"; }
-warn() { printf '\033[1;33m   ATTENTION :\033[0m %s\n' "$*"; }
+# --- Aides (toutes sur STDERR : fetch_tar retourne son chemin sur STDOUT) -----
+log()  { printf '\n\033[1;36m== %s\033[0m\n' "$*" >&2; }
+ok()   { printf '\033[1;32m   OK :\033[0m %s\n' "$*" >&2; }
+warn() { printf '\033[1;33m   ATTENTION :\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m   ERREUR :\033[0m %s\n' "$*" >&2; exit 1; }
 
 # clone_ref <url> <dir-de-destination> <tag-ou-branche>
@@ -100,6 +100,9 @@ clone_ref() {
 }
 
 # fetch_tar <url>  → affiche le répertoire extrait
+# Le nom du dossier extrait varie selon la source (codeload GitHub nomme
+# <repo>-<tag>, p. ex. zlib-1.3.1 pour le tag v1.3.1) : on le détecte donc
+# automatiquement au lieu de le déduire du nom du fichier.
 fetch_tar() {
     local url="$1"
     local name; name="$(basename "$url")"
@@ -109,11 +112,19 @@ fetch_tar() {
         log "Téléchargement $url"
         mkdir -p "$SRC"
         curl -fL "$url" -o "$SRC/$name"
+        local before after newentries top
+        before="$(ls -1 "$SRC" 2>/dev/null || true)"
         case "$name" in
             *.tar.xz) tar -xJf "$SRC/$name" -C "$SRC" ;;
             *)        tar -xzf "$SRC/$name" -C "$SRC" ;;
         esac
         rm -f "$SRC/$name"
+        after="$(ls -1 "$SRC" 2>/dev/null || true)"
+        newentries="$(comm -13 <(echo "$before") <(echo "$after") | wc -l)"
+        if [ "$newentries" -eq 1 ] && [ ! -d "$dir" ]; then
+            top="$(comm -13 <(echo "$before") <(echo "$after"))"
+            mv "$SRC/$top" "$dir"
+        fi
     fi
     [ -d "$dir" ] || die "archive $url : répertoire $dir introuvable après extraction"
     echo "$dir"

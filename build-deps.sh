@@ -121,8 +121,7 @@ if [ ! -f "$PREFIX/lib/pkgconfig/glib-2.0.pc" ]; then
         --cross-file="$BUILD/android-arm64.cross" \
         --prefix="$PREFIX" -Ddefault_library=static \
         -Dselinux=disabled -Dlibmount=disabled -Dxattr=false \
-        -Dtests=false -Dgtk_doc=false \
-        -Dforce_fallback_for=pcre2
+        -Dtests=false -Dgtk_doc=false
     ninja -C "$BUILD/glib" install
     ok "glib installée"
 else ok "glib déjà installée"; fi
