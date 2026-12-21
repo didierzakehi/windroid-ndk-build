@@ -134,7 +134,7 @@ if [ ! -f "$PREFIX/lib/libpixman-1.a" ]; then
     meson setup "$BUILD/pixman" "$PIXMAN_DIR" \
         --cross-file="$BUILD/android-arm64.cross" \
         --prefix="$PREFIX" -Ddefault_library=static \
-        -Dtests=false -Ddemos=false -Dpng=disabled
+        -Dtests=disabled -Ddemos=disabled -Dlibpng=disabled
     ninja -C "$BUILD/pixman" install
     ok "pixman installée"
 else ok "pixman déjà installée"; fi
@@ -150,6 +150,32 @@ if [ ! -f "$PREFIX/lib/libslirp.a" ]; then
     ninja -C "$BUILD/libslirp" install
     ok "libslirp installée"
 else ok "libslirp déjà installée"; fi
+
+# --- 10. json-glib (statique, requise par swtpm 0.10 — profils TPM) ----------
+JSONGLIB_DIR="$SRC/json-glib"
+clone_ref "https://github.com/GNOME/json-glib.git" "$JSONGLIB_DIR" "$JSONGLIB_TAG"
+log "json-glib ($JSONGLIB_TAG)"
+if [ ! -f "$PREFIX/lib/pkgconfig/json-glib-1.0.pc" ]; then
+    meson setup "$BUILD/json-glib" "$JSONGLIB_DIR" \
+        --cross-file="$BUILD/android-arm64.cross" \
+        --prefix="$PREFIX" -Ddefault_library=static \
+        -Dtests=false -Dconformance=false -Dinstalled_tests=false \
+        -Dintrospection=disabled -Ddocumentation=disabled -Dnls=disabled
+    ninja -C "$BUILD/json-glib" install
+    ok "json-glib installée"
+else ok "json-glib déjà installée"; fi
+
+# --- 11. GMP (statique, requise par swtpm_localca) ----------------------------
+GMP_DIR="$(fetch_tar "https://mirrors.kernel.org/gnu/gmp/gmp-${GMP_VERSION}.tar.xz")"
+log "GMP ($GMP_VERSION)"
+if [ ! -f "$PREFIX/lib/libgmp.a" ]; then
+    ( cd "$GMP_DIR" \
+      && ./configure --host="$TARGET" --prefix="$PREFIX" \
+           --disable-shared --enable-static --disable-cxx \
+           CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" \
+      && make -j"$JOBS" && make install )
+    ok "GMP installée"
+else ok "GMP déjà installée"; fi
 
 log "Terminé. Contenu de $PREFIX/lib :"
 ls -1 "$PREFIX/lib"/*.a 2>/dev/null || true
