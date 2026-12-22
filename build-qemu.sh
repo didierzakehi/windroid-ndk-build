@@ -40,7 +40,7 @@ done
 # 3) ivshmem-test (qtest) exclu pour la même raison
 QTMB="$QEMU_DIR/tests/qtest/meson.build"
 if [ -f "$QTMB" ] && grep -q "ivshmem-test" "$QTMB"; then
-    sed -i '/ivshmem-test/d' "$QTMB"
+    sed -i "s/\\['ivshmem-test'\\]/[]/g" "$QTMB"
 fi
 
 log "QEMU $QEMU_VERSION → configure (x86_64-softmmu)"
