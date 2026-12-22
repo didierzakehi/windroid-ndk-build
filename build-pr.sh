@@ -13,7 +13,29 @@ TALLOC_DIR="$(fetch_tar "https://www.samba.org/ftp/talloc/talloc-${TALLOC_VERSIO
 log "talloc ($TALLOC_VERSION)"
 if [ ! -f "$PREFIX/lib/libtalloc.a" ]; then
     TMP_O="$BUILD/talloc-obj"; mkdir -p "$TMP_O"
-    "$CC" $CFLAGS -I"$TALLOC_DIR" -c "$TALLOC_DIR/talloc.c" -o "$TMP_O/talloc.o"
+    # talloc.c inclut "replace.h" (couche de portabilité Samba) : version minimale
+    cat > "$TMP_O/replace.h" <<'EOF'
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdarg.h>
+#include <unistd.h>
+#include <errno.h>
+#include <limits.h>
+#define HAVE_VA_COPY 1
+#define HAVE_CONSTRUCTOR_ATTRIBUTE 1
+#define HAVE_INTPTR_T 1
+#ifndef MIN
+#define MIN(a,b) ((a)<(b)?(a):(b))
+#endif
+#define TALLOC_BUILD_VERSION_MAJOR 2
+#define TALLOC_BUILD_VERSION_MINOR 4
+#define TALLOC_BUILD_VERSION_RELEASE 2
+EOF
+    "$CC" $CFLAGS -D_GNU_SOURCE -I"$TMP_O" -I"$TALLOC_DIR" -c "$TALLOC_DIR/talloc.c" -o "$TMP_O/talloc.o"
     "$AR" rcs "$PREFIX/lib/libtalloc.a" "$TMP_O/talloc.o"
     cp -f "$TALLOC_DIR/talloc.h" "$PREFIX/include/"
     ok "libtalloc.a installée"
@@ -23,12 +45,20 @@ else ok "libtalloc déjà installée"; fi
 PROOT_DIR="$SRC/proot"
 clone_ref "https://github.com/proot-me/proot.git" "$PROOT_DIR" "$PROOT_REF"
 log "PRoot ($PROOT_REF)"
-# make -C src avec arguments en ligne de commande (ils écrasent le Makefile)
-make -C "$PROOT_DIR/src" -j"$JOBS" \
-    CC="$CC" \
-    CFLAGS="-O2 -fPIC -I$PREFIX/include -D_FILE_OFFSET_BITS=64" \
-    LDFLAGS="-L$PREFIX/lib -Wl,-z,max-page-size=16384" \
-    LDLIBS="-ltalloc"
+# Le GNUmakefile de PRoot exige talloc.pc et complète CFLAGS/LDFLAGS avec « += » :
+# on les passe par l'environnement (en argument de make, ils seraient écrasés).
+mkdir -p "$PREFIX/lib/pkgconfig"
+cat > "$PREFIX/lib/pkgconfig/talloc.pc" <<EOF
+Name: talloc
+Description: talloc statique
+Version: $TALLOC_VERSION
+Cflags: -I$PREFIX/include
+Libs: -L$PREFIX/lib -ltalloc
+EOF
+PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" \
+make -C "$PROOT_DIR/src" -j"$JOBS" proot \
+    CC="$CC" LD="$CC" STRIP="$STRIP" \
+    OBJCOPY="$BIN/llvm-objcopy" OBJDUMP="$BIN/llvm-objdump"
 
 PROOT_BIN="$PROOT_DIR/src/proot"
 [ -f "$PROOT_BIN" ] || die "binaire proot introuvable après make"

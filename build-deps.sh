@@ -158,7 +158,8 @@ if [ ! -f "$PREFIX/lib/pkgconfig/json-glib-1.0.pc" ]; then
     meson setup "$BUILD/json-glib" "$JSONGLIB_DIR" \
         --cross-file="$BUILD/android-arm64.cross" \
         --prefix="$PREFIX" -Ddefault_library=static \
-        -Dtests=false -Dintrospection=false
+        -Dtests=false -Dconformance=false -Dinstalled_tests=false \
+        -Dintrospection=disabled -Ddocumentation=disabled -Dnls=disabled
     ninja -C "$BUILD/json-glib" install
     ok "json-glib installée"
 else ok "json-glib déjà installée"; fi
