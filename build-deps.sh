@@ -134,7 +134,7 @@ if [ ! -f "$PREFIX/lib/libpixman-1.a" ]; then
     meson setup "$BUILD/pixman" "$PIXMAN_DIR" \
         --cross-file="$BUILD/android-arm64.cross" \
         --prefix="$PREFIX" -Ddefault_library=static \
-        -Dtests=false -Ddemos=false -Dpng=disabled
+        -Dtests=disabled -Ddemos=disabled -Dlibpng=disabled
     ninja -C "$BUILD/pixman" install
     ok "pixman installée"
 else ok "pixman déjà installée"; fi
