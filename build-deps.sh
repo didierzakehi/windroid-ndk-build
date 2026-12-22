@@ -134,7 +134,7 @@ if [ ! -f "$PREFIX/lib/libpixman-1.a" ]; then
     meson setup "$BUILD/pixman" "$PIXMAN_DIR" \
         --cross-file="$BUILD/android-arm64.cross" \
         --prefix="$PREFIX" -Ddefault_library=static \
-        -Dtests=disabled -Ddemos=disabled -Dlibpng=disabled
+        -Dtests=false -Ddemos=false -Dpng=disabled
     ninja -C "$BUILD/pixman" install
     ok "pixman installée"
 else ok "pixman déjà installée"; fi
@@ -151,31 +151,52 @@ if [ ! -f "$PREFIX/lib/libslirp.a" ]; then
     ok "libslirp installée"
 else ok "libslirp déjà installée"; fi
 
-# --- 10. json-glib (statique, requise par swtpm 0.10 — profils TPM) ----------
-JSONGLIB_DIR="$SRC/json-glib"
-clone_ref "https://github.com/GNOME/json-glib.git" "$JSONGLIB_DIR" "$JSONGLIB_TAG"
-log "json-glib ($JSONGLIB_TAG)"
+# --- 10. json-glib (statique, requise par swtpm 0.10) ------------------------
 if [ ! -f "$PREFIX/lib/pkgconfig/json-glib-1.0.pc" ]; then
+    JSONGLIB_DIR="$(fetch_tar "https://github.com/GNOME/json-glib/archive/refs/tags/${JSONGLIB_TAG}.tar.gz")"
+    log "json-glib ($JSONGLIB_TAG)"
     meson setup "$BUILD/json-glib" "$JSONGLIB_DIR" \
         --cross-file="$BUILD/android-arm64.cross" \
         --prefix="$PREFIX" -Ddefault_library=static \
-        -Dtests=false -Dconformance=false -Dinstalled_tests=false \
-        -Dintrospection=disabled -Ddocumentation=disabled -Dnls=disabled
+        -Dtests=false -Dintrospection=false
     ninja -C "$BUILD/json-glib" install
     ok "json-glib installée"
 else ok "json-glib déjà installée"; fi
 
-# --- 11. GMP (statique, requise par swtpm_localca) ----------------------------
-GMP_DIR="$(fetch_tar "https://mirrors.kernel.org/gnu/gmp/gmp-${GMP_VERSION}.tar.xz")"
-log "GMP ($GMP_VERSION)"
+# --- 11. GMP (statique, exigée par swtpm) -------------------------------------
 if [ ! -f "$PREFIX/lib/libgmp.a" ]; then
+    GMP_DIR="$(fetch_tar "https://gmplib.org/download/gmp/gmp-${GMP_VERSION}.tar.xz")"
+    log "GMP ($GMP_VERSION)"
     ( cd "$GMP_DIR" \
       && ./configure --host="$TARGET" --prefix="$PREFIX" \
-           --disable-shared --enable-static --disable-cxx \
+           --disable-shared --enable-static --enable-cxx=no \
            CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" \
       && make -j"$JOBS" && make install )
     ok "GMP installée"
 else ok "GMP déjà installée"; fi
+
+# --- 12. libtasn1 (statique — exigée SANS condition par swtpm 0.10 : son
+#         configure.ac:175 fait pkg-config --libs libtasn1 quels que soient
+#         les --with/--without ; le runner Ubuntu n'a pas libtasn1-devel) -----
+if [ ! -f "$PREFIX/lib/pkgconfig/libtasn1.pc" ]; then
+    log "libtasn1 ($LIBTASN1_VERSION)"
+    TASN1_DIR=""
+    for _u in \
+        "https://ftp.gnu.org/gnu/libtasn1/libtasn1-${LIBTASN1_VERSION}.tar.gz" \
+        "https://mirror.csclub.uwaterloo.ca/gnu/libtasn1/libtasn1-${LIBTASN1_VERSION}.tar.gz" \
+        "https://ftpmirror.gnu.org/libtasn1/libtasn1-${LIBTASN1_VERSION}.tar.gz"; do
+        if TASN1_DIR="$(fetch_tar "$_u")"; then break; fi
+    done
+    [ -n "$TASN1_DIR" ] || die "libtasn1 : aucun miroir accessible"
+    ( cd "$TASN1_DIR"
+      [ -f ./configure ] || autoreconf -fi
+      ./configure --host="$TARGET" --prefix="$PREFIX" \
+          --disable-shared --enable-static --disable-doc \
+          CFLAGS="$CFLAGS" CPPFLAGS="-I$PREFIX/include" \
+          LDFLAGS="-L$PREFIX/lib $LDFLAGS" ) || die "configure libtasn1"
+    make -C "$TASN1_DIR" -j"$JOBS" install || die "build/install libtasn1"
+    ok "libtasn1 installée"
+else ok "libtasn1 déjà installée"; fi
 
 log "Terminé. Contenu de $PREFIX/lib :"
 ls -1 "$PREFIX/lib"/*.a 2>/dev/null || true

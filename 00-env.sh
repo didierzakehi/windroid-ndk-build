@@ -32,8 +32,7 @@ if ! NDK_DIR="$(find_ndk)"; then
     exit 1
 fi
 export ANDROID_NDK_HOME="$NDK_DIR"
-# OpenSSL 3.x (Configurations/15-android.conf) lit ANDROID_NDK_ROOT / ANDROID_NDK,
-# pas ANDROID_NDK_HOME — on exporte les trois pour éviter tout NDK préexistant.
+# OpenSSL 3.3.7 (Configure android-arm64) lit ANDROID_NDK_ROOT / ANDROID_NDK :
 export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
 export ANDROID_NDK="$ANDROID_NDK_HOME"
 
@@ -77,8 +76,9 @@ PCRE2_TAG="${PCRE2_TAG:-pcre2-10.46}"
 GLIB_TAG="${GLIB_TAG:-2.88.4}"                 # série stable 2.88.x
 PIXMAN_TAG="${PIXMAN_TAG:-pixman-0.44.2}"
 LIBSLIRP_TAG="${LIBSLIRP_TAG:-v4.9.8}"
-JSONGLIB_TAG="${JSONGLIB_TAG:-1.10.8}"         # requise par swtpm 0.10
-GMP_VERSION="${GMP_VERSION:-6.3.0}"            # requise par swtpm_localca
+JSONGLIB_TAG="${JSONGLIB_TAG:-1.10.8}"         # miroir GitHub GNOME/json-glib
+GMP_VERSION="${GMP_VERSION:-6.3.0}"            # gmplib.org/download/gmp
+LIBTASN1_VERSION="${LIBTASN1_VERSION:-4.19.0}" # exigée sans condition par swtpm 0.10
 LIBTPMS_TAG="${LIBTPMS_TAG:-v0.10.0}"
 SWTPM_TAG="${SWTPM_TAG:-v0.10.0}"
 PROOT_REF="${PROOT_REF:-master}"
@@ -94,17 +94,16 @@ die()  { printf '\033[1;31m   ERREUR :\033[0m %s\n' "$*" >&2; exit 1; }
 
 # clone_ref <url> <dir-de-destination> <tag-ou-branche>
 # Repli automatique sur la branche par défaut si le tag est introuvable.
-# Sous-modules inclus (pcre2-JIT requiert sljit).
 clone_ref() {
     local url="$1" dir="$2" ref="$3"
     [ -d "$dir/.git" ] && { ok "$dir déjà présent"; return 0; }
     mkdir -p "$SRC"
+    # --recurse-submodules : pcre2-JIT embarque sljit en submodule
     if [ "$ref" != "master" ] && [ "$ref" != "main" ]; then
-        git clone --depth 1 --recurse-submodules --shallow-submodules \
-            --branch "$ref" "$url" "$dir" 2>/dev/null && return 0
+        git clone --depth 1 --branch "$ref" --recurse-submodules "$url" "$dir" 2>/dev/null && return 0
         warn "référence '$ref' introuvable sur $url → branche par défaut"
     fi
-    git clone --depth 1 --recurse-submodules --shallow-submodules "$url" "$dir"
+    git clone --depth 1 --recurse-submodules "$url" "$dir"
 }
 
 # fetch_tar <url>  → affiche le répertoire extrait

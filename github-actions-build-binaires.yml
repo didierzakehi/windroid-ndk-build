@@ -21,8 +21,8 @@ jobs:
             python3 python3-pip python3-venv meson ninja-build cmake \
             pkg-config autoconf automake libtool autoconf-archive \
             gettext flex bison
-          # glib récent exige meson >= 1.4 : version à jour via pip ; distlib
-          # requis par le mkvenv de QEMU (pip récent ne l'expose plus)
+          # glib récent exige meson >= 1.4 : on prend la version à jour via pip
+          # (+ distlib : mkvenv de QEMU, pip récent n'expose plus le distlib vendu)
           sudo python3 -m pip install --break-system-packages --upgrade meson ninja distlib
           meson --version
 

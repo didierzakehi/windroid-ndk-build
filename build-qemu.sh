@@ -10,44 +10,42 @@ check_host_tools
 [ -f "$PREFIX/lib/pkgconfig/glib-2.0.pc" ] \
     || die "glib absente de \$PREFIX → lancez d'abord ./build-deps.sh"
 
+# pkg-config ne doit voir QUE nos .pc ARM64 — sinon les .pc hôtes (libcurl →
+# -I glibc) cassent le cross. Exporté au niveau script : make/ninja en profitent.
+export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
+
+# Outils croisés que QEMU 9.2 détecte par noms génériques (pas d'option
+# --cross-cc générique) : CC/CXX/AR/RANLIB/STRIP/READELF viennent de 00-env.sh.
+BINP="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+export OBJCOPY="$BINP/llvm-objcopy" NM="$BINP/llvm-nm" AS="$CC" LD="$BINP/ld.lld"
+
 QEMU_DIR="$(fetch_tar "https://download.qemu.org/qemu-${QEMU_VERSION}.tar.xz")"
 QBUILD="$BUILD/qemu"
 
-# bionic n'a pas shm_open (POSIX) : le backend memory-backend-shm est neutralisé
-# sur Android (le backend memfd, utilisable, reste compilé)
-HMS="$QEMU_DIR/backends/hostmem-shm.c"
-if [ -f "$HMS" ] && ! grep -q "__ANDROID__" "$HMS"; then
-    sed -i '1i#if !defined(__ANDROID__) /* bionic: pas de shm_open */' "$HMS"
-    printf '#endif\n' >> "$HMS"
-    ok "patch hostmem-shm (bionic) appliqué"
+# --- Patchs bionic idempotents ------------------------------------------------
+# 1) hostmem-shm.c : shm_open()/shm_unlink() absentes de bionic (API < 26)
+HSHM="$QEMU_DIR/backends/hostmem-shm.c"
+if [ -f "$HSHM" ] && ! grep -q WINDROID_BIONIC_SHM "$HSHM"; then
+    sed -i '0,|#include "qemu/osdep.h"|s||#include "qemu/osdep.h"\n/* WINDROID_BIONIC_SHM : shm_open() absente de bionic (API < 26) */\n#if defined(__BIONIC__)\n#include <errno.h>\nstatic int shm_open(const char *path, int oflag, mode_t mode) { errno = ENOSYS; return -1; }\nstatic int shm_unlink(const char *path) { errno = ENOSYS; return -1; }\n#endif|' "$HSHM" \
+      || warn "patch hostmem-shm.c non appliqué"
 fi
-# idem : ivshmem-server (contrib) utilise shm_open → exclu de la cible aarch64
-MQB="$QEMU_DIR/meson.build"
-if [ -f "$MQB" ] && ! grep -q "cpu_family() != 'aarch64'" "$MQB"; then
-    sed -i "s|    subdir('contrib/ivshmem-server')|# windroid: bionic sans shm_open\n    if host_machine.cpu_family() != 'aarch64'\n      subdir('contrib/ivshmem-server')\n    endif|" "$MQB"
-    ok "patch ivshmem-server (bionic) appliqué"
+# 2) ivshmem-server : IPC SysV (semget/shmget) absents de bionic API<27 → exclu
+for SRV_MB in "$QEMU_DIR"/contrib/ivshmeserver/meson.build \
+              "$QEMU_DIR"/contrib/ivshmem-server/meson.build; do
+    [ -f "$SRV_MB" ] || continue
+    grep -q WINDROID "$SRV_MB" && continue
+    cp "$SRV_MB" "$SRV_MB.windroid-orig"
+    echo "# WINDROID : ivshmem-server exclu (IPC SysV absents de bionic)" > "$SRV_MB"
+done
+# 3) ivshmem-test (qtest) exclu pour la même raison
+QTMB="$QEMU_DIR/tests/qtest/meson.build"
+if [ -f "$QTMB" ] && grep -q "ivshmem-test" "$QTMB"; then
+    sed -i '/ivshmem-test/d' "$QTMB"
 fi
-# le test qtest d'ivshmem tire les mêmes sources → exclu aussi
-QTB="$QEMU_DIR/tests/qtest/meson.build"
-if [ -f "$QTB" ] && grep -q "\['ivshmem-test'\] : \[\]" "$QTB"; then
-    sed -i "s|\['ivshmem-test'\]|\[\]|" "$QTB"
-    ok "patch ivshmem-test (bionic) appliqué"
-fi
-
-# pkg-config ne doit voir QUE nos dépendances ARM64 : les .pc de l'hôte
-# (libcurl, gnutls…) injecteraient des -I glibc et casseraient le cross.
-# Exporté au niveau du script : make → ninja → meson-regenerate doit
-# hériter du même environnement que le configure initial.
-export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
-export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
 
 log "QEMU $QEMU_VERSION → configure (x86_64-softmmu)"
 if [ ! -f "$QBUILD/config-host.mak" ]; then
     ( cd "$QBUILD" 2>/dev/null || { mkdir -p "$QBUILD" && cd "$QBUILD"; }
-      # QEMU 9.2 : pas d'option générique --cross-cc ; mode croisé via
-      # --cpu=aarch64 + --cross-prefix (vide) + variables CC/CXX/AR/... (guide p.10)
-      export CC CXX AR RANLIB STRIP READELF
-      export AS="$BIN/llvm-as" OBJCOPY="$BIN/llvm-objcopy" NM="$BIN/llvm-nm" LD="$BIN/ld.lld"
       # BIOS/VGA précompilés requis pour booter un PC x86 (pc-bios/bios.bin)
       if [ ! -f "$QEMU_DIR/pc-bios/bios.bin" ]; then
           ( cd "$QEMU_DIR" && git submodule update --init --depth 1 \
