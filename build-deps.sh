@@ -166,7 +166,17 @@ else ok "json-glib déjà installée"; fi
 
 # --- 11. GMP (statique, exigée par swtpm) -------------------------------------
 if [ ! -f "$PREFIX/lib/libgmp.a" ]; then
-    GMP_DIR="$(fetch_tar "https://gmplib.org/download/gmp/gmp-${GMP_VERSION}.tar.xz")"
+    # Miroirs GNU en cascade : gmplib.org est parfois injoignable depuis les runners.
+    GMP_DIR=""
+    for _u in \
+        "https://mirrors.kernel.org/gnu/gmp/gmp-${GMP_VERSION}.tar.xz" \
+        "https://ftpmirror.gnu.org/gmp/gmp-${GMP_VERSION}.tar.xz" \
+        "https://ftp.gnu.org/gnu/gmp/gmp-${GMP_VERSION}.tar.xz" \
+        "https://gmplib.org/download/gmp/gmp-${GMP_VERSION}.tar.xz" ; do
+        if GMP_DIR="$(fetch_tar "$_u")"; then break; fi
+        warn "miroir injoignable : $_u → suivant"
+    done
+    [ -n "$GMP_DIR" ] || die "GMP : aucun miroir accessible"
     log "GMP ($GMP_VERSION)"
     ( cd "$GMP_DIR" \
       && ./configure --host="$TARGET" --prefix="$PREFIX" \
