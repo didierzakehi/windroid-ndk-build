@@ -20,6 +20,15 @@ check_host_tools
 FREERDP_DIR="$SRC/freerdp"
 clone_ref "https://github.com/FreeRDP/FreeRDP.git" "$FREERDP_DIR" "$FREERDP_TAG"
 
+# --- Patch aarch64/Clang : FreeRDP 2.x ajoute -mfloat-abi=... pour ARM
+#     (invalide sur aarch64 → "unsupported option '-mfloat-abi=' for target
+#     'aarch64-none-linux-android24'"). On retire cette option des fichiers
+#     CMake avant la configuration. Idempotent : relancer le script ne casse
+#     rien (les motifs déjà retirés ne réapparaissent pas).
+log "Patch -mfloat-abi= (option ARM 32-bit invalide sur aarch64)"
+grep -rlF -- "-mfloat-abi=" "$FREERDP_DIR" 2>/dev/null \
+    | xargs -r sed -i -E 's/-mfloat-abi=[^ ") ]*//g'
+
 log "FreeRDP ($FREERDP_TAG) — client CLI"
 cmake -S "$FREERDP_DIR" -B "$BUILD/freerdp" \
     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
