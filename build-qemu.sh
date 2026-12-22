@@ -26,7 +26,7 @@ QBUILD="$BUILD/qemu"
 # 1) hostmem-shm.c : shm_open()/shm_unlink() absentes de bionic (API < 26)
 HSHM="$QEMU_DIR/backends/hostmem-shm.c"
 if [ -f "$HSHM" ] && ! grep -q WINDROID_BIONIC_SHM "$HSHM"; then
-    sed -i '0,|#include "qemu/osdep.h"|s||#include "qemu/osdep.h"\n/* WINDROID_BIONIC_SHM : shm_open() absente de bionic (API < 26) */\n#if defined(__BIONIC__)\n#include <errno.h>\nstatic int shm_open(const char *path, int oflag, mode_t mode) { errno = ENOSYS; return -1; }\nstatic int shm_unlink(const char *path) { errno = ENOSYS; return -1; }\n#endif|' "$HSHM" \
+    sed -i 's|#include "qemu/osdep.h"|&\n/* WINDROID_BIONIC_SHM : shm_open() absente de bionic (API < 26) */\n#if defined(__BIONIC__)\n#include <errno.h>\nstatic int shm_open(const char *path, int oflag, mode_t mode) { errno = ENOSYS; return -1; }\nstatic int shm_unlink(const char *path) { errno = ENOSYS; return -1; }\n#endif|' "$HSHM" \
       || warn "patch hostmem-shm.c non appliqué"
 fi
 # 2) ivshmem-server : IPC SysV (semget/shmget) absents de bionic API<27 → exclu
