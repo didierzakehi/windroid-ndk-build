@@ -29,6 +29,13 @@ for f in "$DIR"/*.so; do
         warn "$(file "$f")"; warn "PAS aarch64 → « wrong ELF class / bad ELF magic » au lancement"; FAIL=1
     fi
 
+    # libbox64.so est un exécutable glibc lancé dans le rootfs via PRoot :
+    # les règles PIE et NEEDED d'Android ne s'appliquent pas à lui.
+    if [ "$name" = "libbox64.so" ]; then
+        ok "binaire glibc (rootfs) : contrôles bionic ignorés"
+        continue
+    fi
+
     # 2) Type ELF (PIE = DYN)
     TYPE="$("$READELF" -h "$f" | awk '/Type:/{print $2}')"
     if [ "$TYPE" = "DYN" ]; then

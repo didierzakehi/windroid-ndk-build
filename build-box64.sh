@@ -10,14 +10,24 @@ check_host_tools
 BOX64_DIR="$SRC/box64"
 clone_ref "https://github.com/ptitSeb/box64.git" "$BOX64_DIR" "$BOX64_REF"
 
-log "Box64 ($BOX64_REF) — DynaRec ARM64"
-cmake -S "$BOX64_DIR" -B "$BUILD/box64" \
-    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
-    -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-$API \
+# Box64 s'exécute DANS le rootfs glibc (via PRoot) : on le compile avec le
+# toolchain glibc ARM64 de l'hôte, pas avec le NDK (bionic).
+command -v aarch64-linux-gnu-gcc >/dev/null \
+    || die "installez gcc-aarch64-linux-gnu et libc6-dev-arm64-cross"
+
+log "Box64 ($BOX64_REF) — DynaRec ARM64 (glibc)"
+# env -u : ignorer les compilateurs et options NDK exportés par 00-env.sh
+XENV=(env -u CC -u CXX -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u AR -u RANLIB)
+"${XENV[@]}" cmake -S "$BOX64_DIR" -B "$BUILD/box64" \
+    -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
+    -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     -DARM64=ON -DARM_DYNAREC=ON \
     -DCMAKE_EXE_LINKER_FLAGS="-Wl,-z,max-page-size=16384"
-cmake --build "$BUILD/box64" -j"$JOBS"
+if ! "${XENV[@]}" cmake --build "$BUILD/box64" -j"$JOBS" > "$BUILD/box64.log" 2>&1; then
+    grep -m20 -A3 'error' "$BUILD/box64.log" || tail -n 40 "$BUILD/box64.log"
+    die "compilation Box64"
+fi
 
 BOX64_BIN="$BUILD/box64/box64"
 [ -f "$BOX64_BIN" ] || die "binaire box64 introuvable après cmake --build"
