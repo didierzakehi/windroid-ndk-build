@@ -56,7 +56,7 @@ Cflags: -I$PREFIX/include
 Libs: -L$PREFIX/lib -ltalloc
 EOF
 PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" \
-make -C "$PROOT_DIR/src" -j"$JOBS" proot \
+make -C "$PROOT_DIR/src" -j"$JOBS" proot WITHOUT_PYTHON=1 \
     CC="$CC" LD="$CC" STRIP="$STRIP" \
     OBJCOPY="$BIN/llvm-objcopy" OBJDUMP="$BIN/llvm-objdump"
 
