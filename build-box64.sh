@@ -12,8 +12,12 @@ clone_ref "https://github.com/ptitSeb/box64.git" "$BOX64_DIR" "$BOX64_REF"
 
 # Box64 s'exécute DANS le rootfs glibc (via PRoot) : on le compile avec le
 # toolchain glibc ARM64 de l'hôte, pas avec le NDK (bionic).
-command -v aarch64-linux-gnu-gcc >/dev/null \
-    || die "installez gcc-aarch64-linux-gnu et libc6-dev-arm64-cross"
+if ! command -v aarch64-linux-gnu-gcc >/dev/null; then
+    log "Installation du compilateur ARM64 glibc"
+    sudo apt-get update \
+        && sudo apt-get install -y gcc-aarch64-linux-gnu libc6-dev-arm64-cross \
+        || die "installez gcc-aarch64-linux-gnu et libc6-dev-arm64-cross"
+fi
 
 log "Box64 ($BOX64_REF) — DynaRec ARM64 (glibc)"
 # env -u : ignorer les compilateurs et options NDK exportés par 00-env.sh
