@@ -1,0 +1,37 @@
+name: Rootfs WinDroid (ARM64)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  rootfs:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Construire le rootfs Ubuntu 24.04 ARM64
+        run: |
+          docker run --name rootfs ubuntu:24.04 bash -euc '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y --no-install-recommends \
+              libx11-6 libxext6 libxrender1 libxrandr2 libxi6 libxcursor1 \
+              libxinerama1 libxcomposite1 libxfixes3 libxxf86vm1 \
+              libgl1 libgl1-mesa-dri libfreetype6 libfontconfig1 libgnutls30t64 \
+              fonts-dejavu-core ca-certificates xvfb x11vnc
+            apt-get clean
+            rm -rf /var/lib/apt/lists/*
+          '
+
+      - name: Archiver (sans liens physiques, refusés par Android)
+        run: |
+          mkdir fs
+          docker export rootfs | sudo tar -x -C fs
+          sudo rm -rf fs/.dockerenv fs/dev/*
+          sudo tar --hard-dereference --numeric-owner -C fs -czf rootfs-arm64.tar.gz .
+          sha256sum rootfs-arm64.tar.gz | tee rootfs-arm64.tar.gz.sha256
+          ls -lh rootfs-arm64.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windroid-rootfs-arm64
+          path: rootfs-arm64.tar.gz*
+          compression-level: 0
