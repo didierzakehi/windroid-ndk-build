@@ -4,7 +4,7 @@
 #   ./build-all.sh                 → tout construire (deps + 7 binaires + ELF)
 #   ./build-all.sh --skip-deps     → dépendances déjà compilées
 #   ./build-all.sh --install <dir> → en plus, copier vers jniLibs du projet
-# Durée indicative : 1-3 h selon la machine (QEMU est le plus long).
+# Durée indicative : 2-4 h selon la machine (QEMU et Wine sont les plus longs).
 # =============================================================================
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/00-env.sh"
@@ -28,6 +28,7 @@ step build-qemu.sh
 step build-swtpm.sh
 step build-pr.sh
 step build-box64.sh
+step build-wine.sh
 step build-freerdp.sh
 
 log "Contrôle qualité ELF"
