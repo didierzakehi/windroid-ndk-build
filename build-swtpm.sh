@@ -44,7 +44,7 @@ patch_strchr "$SWTPM_DIR"
 log "swtpm ($SWTPM_TAG)"
 ( cd "$SWTPM_DIR" \
   && ./autogen.sh --host="$TARGET" --prefix="$PREFIX" \
-       --with-tpm2 --without-curses --without-gnutls --without-seccomp --disable-tests \
+       --with-tpm2 --without-curses --without-gnutls --without-seccomp --disable-tests --disable-shared --enable-static \
        CFLAGS="$CFLAGS" CPPFLAGS="-I$PREFIX/include" \
        LDFLAGS="-L$PREFIX/lib $LDFLAGS" LIBS="-lffi -lgmp" \
   && make -j"$JOBS" ) \
