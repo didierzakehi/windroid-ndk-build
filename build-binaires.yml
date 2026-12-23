@@ -1,0 +1,79 @@
+name: Binaires natifs WinDroid (ARM64)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Outils hôtes
+        run: |
+          sudo apt-get update
+          # Wine (7ᵉ binaire) : compilateur croisé PE mingw-w64 — attention, le
+          # nom Debian est « gcc-mingw-w64-x86-64 » (tiret, pas underscore : les
+          # noms de paquets Debian n'acceptent pas « _ ») — et bibliothèques
+          # natives du côté unix de Wine (X11, GL, polices, TLS).
+          sudo apt-get install -y build-essential git curl unzip zip file \
+            python3 python3-pip python3-venv meson ninja-build cmake \
+            pkg-config autoconf automake libtool autoconf-archive \
+            gettext flex bison \
+            gcc-mingw-w64-x86-64 \
+            libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev \
+            libxcursor-dev libxinerama-dev libxcomposite-dev libxxf86vm-dev \
+            libxfixes-dev libgl-dev libfreetype-dev libfontconfig-dev libgnutls28-dev
+          # glib récent exige meson >= 1.4 : version à jour via pip
+          sudo python3 -m pip install --break-system-packages --upgrade meson ninja
+          meson --version
+
+      - name: Android NDK r27c
+        run: |
+          curl -fsSL -o /tmp/ndk.zip https://dl.google.com/android/repository/android-ndk-r27c-linux.zip
+          unzip -q /tmp/ndk.zip -d "$HOME"
+          echo "ANDROID_NDK_HOME=$HOME/android-ndk-r27c" >> "$GITHUB_ENV"
+
+      - name: Rendre les scripts exécutables
+        run: chmod +x *.sh
+
+      - name: Compilation complète (dépendances + binaires + contrôle ELF)
+        run: |
+          set -o pipefail
+          bash build-all.sh 2>&1 | tee build.log
+
+      - name: Journal du build dans le résumé (si échec)
+        if: failure()
+        run: |
+          {
+            echo "## 60 dernières lignes du journal"
+            echo '```'
+            tail -n 60 build.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Firmware UEFI OVMF
+        run: bash get-ovmf.sh || echo "OVMF ignoré (miroir indisponible)"
+
+      - name: Empaquetage de l'artefact
+        run: |
+          mkdir -p stage
+          cp "$HOME/windroid-ndk/out"/*.so stage/ 2>/dev/null || true
+          if [ -d "$HOME/windroid-ndk/out/firmware" ]; then
+            cp "$HOME/windroid-ndk/out/firmware"/*.fd stage/ 2>/dev/null || true
+          fi
+          # 7e binaire Wine : l'arbre rootfs complet (bin, lib/wine, share/wine)
+          if [ -d "$HOME/windroid-ndk/out/wine-x86_64" ]; then
+            cp -r "$HOME/windroid-ndk/out/wine-x86_64" stage/
+          fi
+          ls -lh stage
+          zip -r windroid-binaires-arm64.zip stage
+          rm -rf stage
+
+      - name: Publication de l'artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windroid-binaires-arm64
+          path: windroid-binaires-arm64.zip
+          retention-days: 30
