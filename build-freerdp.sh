@@ -29,6 +29,12 @@ log "Patch -mfloat-abi= (option ARM 32-bit invalide sur aarch64)"
 { grep -rlF -- "-mfloat-abi=" "$FREERDP_DIR" 2>/dev/null || true; } \
     | xargs -r sed -i -E 's/-mfloat-abi=[^ ") ]*//g'
 
+# --- FreeRDP 2.x et libssl.a (OpenSSL 3) définissent tous deux « tls_free » :
+#     en statique, ld.lld refuse le doublon. On renomme celui de FreeRDP.
+log "Patch tls_free (conflit avec OpenSSL statique)"
+{ grep -rlw --include='*.[ch]' tls_free "$FREERDP_DIR" || true; } \
+    | xargs -r sed -i 's/\btls_free\b/freerdp_tls_free/g'
+
 log "FreeRDP ($FREERDP_TAG) — client CLI"
 cmake -S "$FREERDP_DIR" -B "$BUILD/freerdp" \
     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
