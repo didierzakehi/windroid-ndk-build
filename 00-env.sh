@@ -85,6 +85,7 @@ PROOT_REF="${PROOT_REF:-master}"
 TALLOC_VERSION="${TALLOC_VERSION:-2.4.2}"
 BOX64_REF="${BOX64_REF:-v0.3.8}"
 FREERDP_TAG="${FREERDP_TAG:-2.11.7}"
+WINE_VERSION="${WINE_VERSION:-11.0}"           # stable du 14/01/2026 (dl.winehq.org ; 12.0 encore en RC)
 
 # --- Aides (toutes sur STDERR : fetch_tar retourne son chemin sur STDOUT) -----
 log()  { printf '\n\033[1;36m== %s\033[0m\n' "$*" >&2; }

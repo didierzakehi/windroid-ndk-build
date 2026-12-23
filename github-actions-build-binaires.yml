@@ -21,7 +21,11 @@ jobs:
             python3 python3-pip python3-venv meson ninja-build cmake \
             pkg-config autoconf automake libtool autoconf-archive \
             gettext flex bison \
-            gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+            gcc-aarch64-linux-gnu libc6-dev-arm64-cross \
+            gcc-mingw-w64-x86_64 \
+            libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev \
+            libxcursor-dev libxinerama-dev libxcomposite-dev libxxf86vm-dev \
+            libxfixes-dev libgl-dev libfreetype-dev libfontconfig-dev libgnutls28-dev
           # glib récent exige meson >= 1.4 : on prend la version à jour via pip
           # (+ distlib : mkvenv de QEMU, pip récent n'expose plus le distlib vendu)
           sudo python3 -m pip install --break-system-packages --upgrade meson ninja distlib
@@ -60,6 +64,9 @@ jobs:
           cp "$HOME/windroid-ndk/out"/*.so stage/ 2>/dev/null || true
           if [ -d "$HOME/windroid-ndk/out/firmware" ]; then
             cp "$HOME/windroid-ndk/out/firmware"/*.fd stage/ 2>/dev/null || true
+          fi
+          if [ -d "$HOME/windroid-ndk/out/wine-x86_64" ]; then
+            cp -a "$HOME/windroid-ndk/out/wine-x86_64" stage/
           fi
           ls -lh stage
           zip -r windroid-binaires-arm64.zip stage
