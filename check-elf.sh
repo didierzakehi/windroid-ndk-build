@@ -13,7 +13,7 @@ DIR="${1:-$OUT}"
 command -v file >/dev/null || die "utilitaire « file » absent (apt install file)"
 
 # Bibliothèques système Android autorisées (bionic + libs stables du NDK)
-ALLOWED_RE='^(libc\.so|libm\.so|libdl\.so|liblog\.so|libz\.so|libstdc\+\+\.so|libc\+\+_shared\.so)$'
+ALLOWED_RE='^(libc\.so|libm\.so|libdl\.so|liblog\.so|libOpenSLES\.so|libz\.so|libstdc\+\+\.so|libc\+\+_shared\.so)$'
 
 FAIL=0
 log "Vérification ELF de $DIR"
