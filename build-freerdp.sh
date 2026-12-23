@@ -23,10 +23,10 @@ clone_ref "https://github.com/FreeRDP/FreeRDP.git" "$FREERDP_DIR" "$FREERDP_TAG"
 # --- Patch aarch64/Clang : FreeRDP 2.x ajoute -mfloat-abi=... pour ARM
 #     (invalide sur aarch64 → "unsupported option '-mfloat-abi=' for target
 #     'aarch64-none-linux-android24'"). On retire cette option des fichiers
-#     CMake avant la configuration. Idempotent : relancer le script ne casse
-#     rien (les motifs déjà retirés ne réapparaissent pas).
+#     CMake avant la configuration. Idempotent : « || true » évite que grep,
+#     sans résultat à la relance, arrête le script (set -o pipefail).
 log "Patch -mfloat-abi= (option ARM 32-bit invalide sur aarch64)"
-grep -rlF -- "-mfloat-abi=" "$FREERDP_DIR" 2>/dev/null \
+{ grep -rlF -- "-mfloat-abi=" "$FREERDP_DIR" 2>/dev/null || true; } \
     | xargs -r sed -i -E 's/-mfloat-abi=[^ ") ]*//g'
 
 log "FreeRDP ($FREERDP_TAG) — client CLI"
@@ -47,7 +47,8 @@ cmake -S "$FREERDP_DIR" -B "$BUILD/freerdp" \
     -DWITH_MANPAGES=OFF \
     -DWITH_OPENSSL=ON \
     -DCMAKE_EXE_LINKER_FLAGS="-Wl,-z,max-page-size=16384"
-cmake --build "$BUILD/freerdp" -j"$JOBS"
+# --target sfreerdp : ne pas compiler la bibliothèque JNI du client Android
+cmake --build "$BUILD/freerdp" --target sfreerdp -j"$JOBS"
 
 CLIENT_BIN="$BUILD/freerdp/client/Sample/sfreerdp"
 if [ ! -f "$CLIENT_BIN" ] && [ -f "$BUILD/freerdp/client/X11/xfreerdp" ]; then
