@@ -21,11 +21,7 @@ jobs:
             python3 python3-pip python3-venv meson ninja-build cmake \
             pkg-config autoconf automake libtool autoconf-archive \
             gettext flex bison \
-            gcc-aarch64-linux-gnu libc6-dev-arm64-cross \
-            gcc-mingw-w64-x86_64 \
-            libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev \
-            libxcursor-dev libxinerama-dev libxcomposite-dev libxxf86vm-dev \
-            libxfixes-dev libgl-dev libfreetype-dev libfontconfig-dev libgnutls28-dev
+            gcc-aarch64-linux-gnu libc6-dev-arm64-cross
           # glib récent exige meson >= 1.4 : on prend la version à jour via pip
           # (+ distlib : mkvenv de QEMU, pip récent n'expose plus le distlib vendu)
           sudo python3 -m pip install --break-system-packages --upgrade meson ninja distlib
@@ -65,9 +61,6 @@ jobs:
           if [ -d "$HOME/windroid-ndk/out/firmware" ]; then
             cp "$HOME/windroid-ndk/out/firmware"/*.fd stage/ 2>/dev/null || true
           fi
-          if [ -d "$HOME/windroid-ndk/out/wine-x86_64" ]; then
-            cp -a "$HOME/windroid-ndk/out/wine-x86_64" stage/
-          fi
           ls -lh stage
           zip -r windroid-binaires-arm64.zip stage
           rm -rf stage
@@ -77,4 +70,15 @@ jobs:
         with:
           name: windroid-binaires-arm64
           path: windroid-binaires-arm64.zip
+          retention-days: 30
+
+      - name: Wine x86_64 (pour le rootfs)
+        run: bash get-wine.sh
+
+      - name: Publication de Wine
+        uses: actions/upload-artifact@v4
+        with:
+          name: windroid-wine-x86_64
+          path: /home/runner/windroid-ndk/out/wine/*.tar.xz
+          compression-level: 0
           retention-days: 30
