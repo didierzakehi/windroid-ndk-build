@@ -43,7 +43,9 @@ else ok "libtalloc déjà installée"; fi
 
 # --- 2. PRoot ----------------------------------------------------------------
 PROOT_DIR="$SRC/proot"
-clone_ref "https://github.com/proot-me/proot.git" "$PROOT_DIR" "$PROOT_REF"
+# Fork Termux : émule les appels système que le filtre seccomp d'Android
+# bloque (sinon le programme invité meurt avec le signal 31, SIGSYS).
+clone_ref "https://github.com/termux/proot.git" "$PROOT_DIR" "$PROOT_REF"
 log "PRoot ($PROOT_REF)"
 # Le GNUmakefile de PRoot exige talloc.pc et complète CFLAGS/LDFLAGS avec « += » :
 # on les passe par l'environnement (en argument de make, ils seraient écrasés).
@@ -55,7 +57,7 @@ Version: $TALLOC_VERSION
 Cflags: -I$PREFIX/include
 Libs: -L$PREFIX/lib -ltalloc
 EOF
-PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" \
+PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" CFLAGS="$CFLAGS -I$PREFIX/include" LDFLAGS="$LDFLAGS -L$PREFIX/lib" \
 make -C "$PROOT_DIR/src" -j"$JOBS" proot WITHOUT_PYTHON=1 \
     CC="$CC" LD="$CC" STRIP="$STRIP" \
     OBJCOPY="$BIN/llvm-objcopy" OBJDUMP="$BIN/llvm-objdump"
@@ -65,5 +67,11 @@ PROOT_BIN="$PROOT_DIR/src/proot"
 cp -f "$PROOT_BIN" "$OUT/libproot.so"
 "$STRIP" "$OUT/libproot.so"
 ok "libproot.so ($(du -h "$OUT/libproot.so" | cut -f1))"
+
+LOADER_BIN="$PROOT_DIR/src/loader/loader"
+[ -f "$LOADER_BIN" ] || die "chargeur PRoot introuvable après make"
+cp -f "$LOADER_BIN" "$OUT/libproot_loader.so"
+"$STRIP" "$OUT/libproot_loader.so"
+ok "libproot_loader.so"
 echo "Astuce : liens symboliques du rootfs → conservez PROOT_TMP_DIR=\$cacheDir
 dans WineBox64CommandBuilder.kt (guide p.11)."
