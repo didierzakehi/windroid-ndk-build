@@ -54,6 +54,8 @@ for f in "$DIR"/*.so; do
     TYPE="$($READELF -h "$f" | awk '/Type:/{print $2}')"
     if [ "$TYPE" = "DYN" ]; then
         ok "type ELF : DYN (PIE)"
+    elif [ "$name" = "libproot_loader.so" ] && [ "$TYPE" = "EXEC" ]; then
+        ok "type ELF : EXEC (normal pour le chargeur statique de PRoot)"
     else
         warn "type ELF : $TYPE — Android exige DYN (PIE), sinon crash exec"; FAIL=1
     fi
